@@ -83,6 +83,7 @@ span.info-ic { display:inline-block; width:15px; height:15px; line-height:15px; 
 .cw.sel { background:#0a66c2; color:#fff !important; }
 .cw small { font-size:.45em; font-weight:400; opacity:.7; margin-left:3px; }
 .yr-row { display:flex; gap:4px; } .yr-row select, .yr-row input { padding:5px 6px; font-size:12px; border:1px solid #ced4da; border-radius:4px; } .yr-a, .yr-b { width:72px; }
+.clk { cursor:pointer; border-radius:4px; } .clk:hover { background:#eef4fb; } .clk.sel { background:#d6e8fb; outline:1px solid #0a66c2; }
 td.cl { min-width:200px; }
 .cltag { display:inline-block; background:#e7f1ff; color:#0b4a8f; border-radius:10px; padding:1px 8px; margin:1px 2px; font-size:10.5px; }
 a.bio-toggle { color:#0a66c2; font-weight:700; text-decoration:none; white-space:nowrap; }
@@ -133,6 +134,14 @@ td.bio { min-width:0; max-width:none; font-size:11.5px; color:#444; }
             <div class="filter-group">
                 <label for="f-areaconh">Área de conhecimento (oficial)</label>
                 <select id="f-areaconh"><option value="">Todas</option></select>
+            </div>
+            <div class="filter-group">
+                <label for="f-areaform">Área de formação</label>
+                <select id="f-areaform"><option value="">Todas</option></select>
+            </div>
+            <div class="filter-group">
+                <label for="f-inst">Instituição</label>
+                <select id="f-inst"><option value="">Todas</option></select>
             </div>
             <div class="filter-group yr-group" data-yr="ano_grad">
                 <label>Ano de graduação</label>
@@ -314,6 +323,7 @@ function matchesSearch(row, query) {
 
 function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 const BIO_LIMIT = 220;
+const FIELD_SELECT = { vinculo:'f-vinculo', departamento:'f-depto', nivel:'f-nivel', area_conhecimento:'f-areaconh', area_formacao:'f-areaform', instituicao:'f-inst' };
 function bioCell(b) {
     if (!b) return '—';
     if (b.length <= BIO_LIMIT) return esc(b);
@@ -392,6 +402,10 @@ class Dashboard {
             });
             th.appendChild(document.createTextNode(' ')); th.appendChild(ic);
         });
+        document.querySelectorAll('.chart-box').forEach(box => box.addEventListener('click', e => {
+            const el = e.target.closest && e.target.closest('.clk'); if (!el) return;
+            this.toggleField(el.dataset.f, el.dataset.v);
+        }));
         document.getElementById('table-body').addEventListener('click', e => {
             const a = e.target.closest && e.target.closest('a.bio-toggle');
             if (!a) return;
@@ -429,6 +443,8 @@ class Dashboard {
         fill('f-depto', 'departamento');
         fill('f-nivel', 'nivel');
         fill('f-areaconh', 'area_conhecimento');
+        fill('f-areaform', 'area_formacao');
+        fill('f-inst', 'instituicao');
         this.setupClusterPicker();
     }
 
@@ -477,7 +493,7 @@ class Dashboard {
     }
 
     resetFilters() {
-        ['f-vinculo','f-depto','f-nivel','f-areaconh'].forEach(id => document.getElementById(id).value = '');
+        ['f-vinculo','f-depto','f-nivel','f-areaconh','f-areaform','f-inst'].forEach(id => document.getElementById(id).value = '');
         document.querySelectorAll('.yr-group').forEach(g => { g.querySelector('.yr-a').value = ''; g.querySelector('.yr-b').value = ''; });
         this.selClusters.clear(); this.clPattern = ''; document.getElementById('cl-search').value = ''; this.drawClusters();
         document.getElementById('f-search').value = '';
@@ -491,6 +507,7 @@ class Dashboard {
         const depto = document.getElementById('f-depto').value;
         const nivel = document.getElementById('f-nivel').value;
         const areaconh = document.getElementById('f-areaconh').value;
+        const areaform = document.getElementById('f-areaform').value, inst = document.getElementById('f-inst').value;
         const yrs = [];
         document.querySelectorAll('.yr-group').forEach(g => {
             const m = g.querySelector('.yr-mode').value, a = parseInt(g.querySelector('.yr-a').value), b = parseInt(g.querySelector('.yr-b').value);
@@ -506,6 +523,8 @@ class Dashboard {
             if (depto && d.departamento !== depto) return false;
             if (nivel && d.nivel !== nivel) return false;
             if (areaconh && d.area_conhecimento !== areaconh) return false;
+            if (areaform && d.area_formacao !== areaform) return false;
+            if (inst && d.instituicao !== inst) return false;
             if (!this.clusterMatch(d)) return false;
             for (const yr of yrs) { const v = d[yr.k]; if (v == null || v < yr.lo || v > yr.hi) return false; }
             if (!matchesSearch(d, search)) return false;
@@ -549,31 +568,42 @@ class Dashboard {
     renderCharts() {
         const d = this.filteredData;
         const jobs = [
-            () => this.buildDoughnut('chart-vinculo', countBy(d, 'vinculo')),
-            () => this.buildBarH('chart-depto', countBy(d, 'departamento'), 8),
-            () => this.buildDoughnut('chart-nivel', countBy(d, 'nivel')),
-            () => this.buildBarH('chart-areaconh', countBy(d, 'area_conhecimento'), 8, ['Não informado']),
-            () => { const m = new Map(); d.forEach(r => (r.clusters||[]).forEach(c => m.set(c,(m.get(c)||0)+1))); this.buildBarH('chart-clusters', m, 14); },
+            () => this.buildDoughnut('chart-vinculo', countBy(d, 'vinculo'), 'vinculo'),
+            () => this.buildBarH('chart-depto', countBy(d, 'departamento'), 8, [], 'departamento'),
+            () => this.buildDoughnut('chart-nivel', countBy(d, 'nivel'), 'nivel'),
+            () => this.buildBarH('chart-areaconh', countBy(d, 'area_conhecimento'), 8, ['Não informado'], 'area_conhecimento'),
+            () => { const m = new Map(); d.forEach(r => (r.clusters||[]).forEach(c => m.set(c,(m.get(c)||0)+1))); this.buildBarH('chart-clusters', m, 14, [], 'clusters'); },
             () => this.buildCloud(d),
-            () => this.buildBarH('chart-areaform', countBy(d, 'area_formacao'), 10),
-            () => this.buildBarH('chart-inst', countBy(d, 'instituicao'), 10, ['Não identificada']),
+            () => this.buildBarH('chart-areaform', countBy(d, 'area_formacao'), 10, [], 'area_formacao'),
+            () => this.buildBarH('chart-inst', countBy(d, 'instituicao'), 10, ['Não identificada'], 'instituicao'),
         ];
         jobs.forEach(job => { try { job(); } catch (err) { console.error('Falha ao criar gráfico:', err); } });
     }
 
-    buildDoughnut(id, map) {
+    isSel(field, v) {
+        if (field === 'clusters') return this.selClusters && this.selClusters.has(v);
+        const id = FIELD_SELECT[field]; return id && document.getElementById(id).value === v;
+    }
+
+    toggleField(field, v) {
+        if (field === 'clusters') { this.selClusters.has(v) ? this.selClusters.delete(v) : this.selClusters.add(v); this.drawClusters(); }
+        else { const el = document.getElementById(FIELD_SELECT[field]); if (!el) return; el.value = el.value === v ? '' : v; }
+        this.applyFilters();
+    }
+
+    buildDoughnut(id, map, field) {
         const entries = [...map.entries()].sort((a,b)=>b[1]-a[1]);
         const total = entries.reduce((a,e)=>a+e[1],0) || 1;
         let acc = 0;
         const stops = entries.map((e,i)=>{ const from=acc/total*100; acc+=e[1]; return `${COLORS[i%COLORS.length]} ${from}% ${acc/total*100}%`; }).join(',');
-        const legend = entries.map((e,i)=>`<div class="lg"><i style="background:${COLORS[i%COLORS.length]}"></i>${e[0]}<b>${e[1]} (${(e[1]/total*100).toFixed(0)}%)</b></div>`).join('');
+        const legend = entries.map((e,i)=>`<div class="lg clk${this.isSel(field,e[0])?' sel':''}" data-f="${field}" data-v="${esc(e[0])}"><i style="background:${COLORS[i%COLORS.length]}"></i>${e[0]}<b>${e[1]} (${(e[1]/total*100).toFixed(0)}%)</b></div>`).join('');
         document.getElementById(id).innerHTML = `<div class="donut-wrap"><div class="donut" style="background:conic-gradient(${stops||'#eee 0 100%'})"><span>${entries.length?total:0}</span></div><div class="legend">${legend}</div></div>`;
     }
 
-    buildBarH(id, map, n, exclude=[]) {
+    buildBarH(id, map, n, exclude=[], field) {
         const entries = topN(map, n, exclude);
         const max = Math.max(1, ...entries.map(e=>e[1]));
-        document.getElementById(id).innerHTML = entries.length ? entries.map(e=>`<div class="brow"><div class="bl" title="${e[0]}">${e[0]}</div><div class="bt"><div class="bf" style="width:${e[1]/max*100}%"></div></div><div class="bv">${e[1]}</div></div>`).join('') : '<div class="note">Sem dados para o filtro atual</div>';
+        document.getElementById(id).innerHTML = entries.length ? entries.map(e=>`<div class="brow clk${this.isSel(field,e[0])?' sel':''}" data-f="${field}" data-v="${esc(e[0])}"><div class="bl" title="${e[0]}">${e[0]}</div><div class="bt"><div class="bf" style="width:${e[1]/max*100}%"></div></div><div class="bv">${e[1]}</div></div>`).join('') : '<div class="note">Sem dados para o filtro atual</div>';
     }
 
     buildCloud(d) {
