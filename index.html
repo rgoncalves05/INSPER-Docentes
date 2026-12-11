@@ -101,6 +101,7 @@ span.info-ic { display:inline-block; width:15px; height:15px; line-height:15px; 
 .help-wrap dt { font-weight:700; margin-top:10px; } .help-wrap dd { margin-left:18px; }
 .help-i { display:inline-block; width:15px; height:15px; line-height:15px; text-align:center; border-radius:50%; background:#0a66c2; color:#fff; font:italic 700 10px Georgia,serif; }
 .help-foot { text-align:center; margin-top:10px; }
+.fsum { margin:6px 0 12px; font-size:12.5px; line-height:2; } .fnone { color:#1d6f42; background:#e6f4ec; padding:3px 10px; border-radius:12px; } .flab { font-weight:700; color:#555; margin-right:4px; } .fchip { display:inline-block; background:#fff3d6; border:1px solid #f0c36d; color:#5a4100; padding:2px 10px; border-radius:12px; margin:0 3px 3px 0; } .fcount { color:#555; margin-left:6px; font-weight:700; }
 td.cl { min-width:200px; }
 .cltag { display:inline-block; background:#e7f1ff; color:#0b4a8f; border-radius:10px; padding:1px 8px; margin:1px 2px; font-size:10.5px; }
 a.bio-toggle { color:#0a66c2; font-weight:700; text-decoration:none; white-space:nowrap; }
@@ -181,6 +182,8 @@ td.bio { min-width:0; max-width:none; font-size:11.5px; color:#444; }
         <h3>Colunas</h3>
         <p>Nome, Vínculo (DE/TP), Departamento, Posição, Formação, Área de conhecimento, Clusters de conhecimento, Desde (quando entrou no Insper, se a biografia disser), Anos (G, M e D), LinkedIn (link clicável, se houver) e Descrição (biografia).</p>
         <p>O ícone <span class="help-i">i</span> ao lado do nome de cada coluna abre uma caixinha explicando o que ela significa. Clique fora para fechar.</p>
+        <h3>Resumo dos filtros</h3>
+        <p>Logo abaixo de "Lista de docentes" há uma linha que informa o que está filtrado: cada filtro ativo aparece como uma etiqueta amarela com o <b>nome da dimensão e o valor escolhido</b> (ex.: <i>Instituição: USP</i>), seguida de "→ X de 338 docentes". Se nada estiver filtrado, aparece em verde "Sem filtros: mostrando toda a base". Esse mesmo resumo é gravado nos arquivos exportados em Word e PDF.</p>
         <h3>Ordenar</h3>
         <p>Clique no <b>título</b> de uma coluna para ordenar de A a Z; clique de novo para inverter.</p>
         <h3>Filtro por coluna</h3>
@@ -396,7 +399,7 @@ td.bio { min-width:0; max-width:none; font-size:11.5px; color:#444; }
     <section class="table-section">
         <h3>Lista de docentes</h3>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-            <div class="table-meta" id="table-meta"></div>
+            <div><div class="table-meta" id="table-meta"></div><div id="filter-summary" class="fsum"></div></div>
             <div class="exp-wrap"><button type="button" id="exp-btn" class="exp-btn">⭳ Exportar ▾</button>
                 <div id="exp-menu" class="exp-menu" style="display:none">
                     <a href="#" data-fmt="xlsx">Excel (.xlsx)</a><a href="#" data-fmt="doc">Word (.doc)</a><a href="#" data-fmt="pdf">PDF (.pdf)</a>
@@ -975,12 +978,31 @@ class Dashboard {
         });
     }
 
+    activeFilters() {
+        const out = [];
+        const q = document.getElementById('f-search').value.trim(); if (q) out.push(['Busca geral', '"' + q + '"']);
+        [['f-vinculo','Vínculo'],['f-depto','Departamento'],['f-nivel','Nível de formação'],['f-areaconh','Área de conhecimento'],['f-areaform','Área de formação'],['f-inst','Instituição']].forEach(([id,l]) => { const v = document.getElementById(id).value; if (v) out.push([l, v]); });
+        if (this.selClusters && this.selClusters.size) out.push(['Clusters (' + (this.clMode === 'all' ? 'todos' : 'qualquer um') + ')', [...this.selClusters].join(', ')]);
+        document.querySelectorAll('.yr-group').forEach(g => {
+            const m = g.querySelector('.yr-mode').value, a = g.querySelector('.yr-a').value, b = g.querySelector('.yr-b').value;
+            const lab = g.querySelector('label').textContent;
+            if (m === 'eq' && a) out.push([lab, a]);
+            else if (m === 'range' && (a || b)) out.push([lab, (a || '…') + ' a ' + (b || '…')]);
+        });
+        const names = { nome:'Nome (coluna)', vinculo:'Vínculo (coluna)', departamento:'Departamento (coluna)', posicao:'Posição (coluna)', formacao:'Formação (coluna)', area_conhecimento:'Área de conhecimento (coluna)', tempo_insper:'Desde (coluna)', bio:'Descrição (coluna)' };
+        document.querySelectorAll('.col-filters input[data-col]').forEach(i => { const v = i.value.trim(); if (v) out.push([names[i.dataset.col] || i.dataset.col, '"' + v + '"']); });
+        return out;
+    }
+
     filtersSummary() {
-        const bits = [];
-        const q = document.getElementById('f-search').value.trim(); if (q) bits.push('busca "' + q + '"');
-        [['f-vinculo','vínculo'],['f-depto','departamento'],['f-nivel','nível'],['f-areaconh','área de conhecimento'],['f-areaform','área de formação'],['f-inst','instituição']].forEach(([id,l]) => { const v = document.getElementById(id).value; if (v) bits.push(l + ': ' + v); });
-        if (this.selClusters && this.selClusters.size) bits.push('clusters: ' + [...this.selClusters].join(', '));
-        return this.filteredData.length + ' docentes' + (bits.length ? ' · filtros: ' + bits.join(' · ') : ' · sem filtros') + ' · exportado em ' + new Date().toLocaleDateString('pt-BR');
+        const f = this.activeFilters();
+        return this.filteredData.length + ' docentes' + (f.length ? ' · filtros: ' + f.map(x => x[0] + ': ' + x[1]).join(' · ') : ' · sem filtros (base completa)') + ' · exportado em ' + new Date().toLocaleDateString('pt-BR');
+    }
+
+    renderFilterSummary() {
+        const f = this.activeFilters(), box = document.getElementById('filter-summary');
+        if (!f.length) { box.innerHTML = '<span class="fnone">Sem filtros: mostrando toda a base (' + this.rawData.length + ' docentes)</span>'; return; }
+        box.innerHTML = '<span class="flab">Filtrado por:</span> ' + f.map(x => `<span class="fchip"><b>${esc(x[0])}:</b> ${esc(x[1])}</span>`).join(' ') + ` <span class="fcount">→ ${this.filteredData.length} de ${this.rawData.length} docentes</span>`;
     }
 
     renderTable() {
@@ -1009,6 +1031,7 @@ class Dashboard {
                 <td class="bio">${bioCell(r.bio)}</td>
             </tr>`;
         }).join('');
+        this.renderFilterSummary();
         document.getElementById('table-meta').textContent = `${this.filteredData.length} professores encontrados`;
         const totalPages = Math.max(1, Math.ceil(this.filteredData.length / (this.pageSize || 1)));
         document.getElementById('pager-info').textContent = this.showAll
