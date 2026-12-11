@@ -86,6 +86,21 @@ span.info-ic { display:inline-block; width:15px; height:15px; line-height:15px; 
 .clk { cursor:pointer; border-radius:4px; } .clk:hover { background:#eef4fb; } .clk.sel { background:#d6e8fb; outline:1px solid #0a66c2; }
 .exp-wrap { position:relative; } .exp-btn { padding:6px 14px; border:1px solid #0a66c2; background:#0a66c2; color:#fff; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; }
 .exp-menu { position:absolute; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid #adb5bd; border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.2); z-index:60; min-width:190px; } .exp-menu a { display:block; padding:8px 12px; color:#222; text-decoration:none; font-size:12.5px; } .exp-menu a:hover { background:#eef4fb; }
+.help-open { position:absolute; top:16px; right:20px; padding:7px 16px; background:#fff; color:#0a3d6b; border:0; border-radius:20px; font-weight:700; font-size:13px; cursor:pointer; }
+.help-open:hover { background:#e7f1ff; }
+.help-wrap { max-width:980px; margin:0 auto; padding:24px 20px 60px; font-size:14.5px; line-height:1.6; color:#222; }
+.help-top { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:14px; } .help-top h1 { font-size:22px; }
+.help-back { padding:7px 14px; background:#0a66c2; color:#fff; border:0; border-radius:6px; font-weight:700; cursor:pointer; font-size:13px; }
+.help-toc { background:#f1f6fc; border:1px solid #cfe0f3; border-radius:8px; padding:12px 16px; margin-bottom:20px; display:flex; flex-wrap:wrap; gap:6px 18px; } .help-toc b { width:100%; } .help-toc a { color:#0a66c2; text-decoration:none; font-size:13.5px; } .help-toc a:hover { text-decoration:underline; }
+.help-wrap section { background:#fff; border-radius:10px; padding:6px 22px 14px; margin-bottom:16px; box-shadow:0 1px 3px rgba(0,0,0,.07); scroll-margin-top:12px; }
+.help-wrap h2 { font-size:18px; color:#0a3d6b; margin:14px 0 8px; } .help-wrap h3 { font-size:14.5px; margin:14px 0 4px; color:#333; }
+.help-wrap p { margin:6px 0; } .help-wrap ul, .help-wrap ol { margin:6px 0 6px 22px; } .help-wrap li { margin:4px 0; }
+.help-wrap code { background:#eef1f5; padding:1px 6px; border-radius:4px; font-size:13px; }
+.help-tip { background:#fff8e1; border-left:4px solid #f0b429; padding:8px 12px; border-radius:4px; }
+.help-t { width:100%; border-collapse:collapse; margin:8px 0; font-size:13px; } .help-t th, .help-t td { border:1px solid #dde3ea; padding:7px 9px; text-align:left; vertical-align:top; } .help-t th { background:#eef3f9; }
+.help-wrap dt { font-weight:700; margin-top:10px; } .help-wrap dd { margin-left:18px; }
+.help-i { display:inline-block; width:15px; height:15px; line-height:15px; text-align:center; border-radius:50%; background:#0a66c2; color:#fff; font:italic 700 10px Georgia,serif; }
+.help-foot { text-align:center; margin-top:10px; }
 td.cl { min-width:200px; }
 .cltag { display:inline-block; background:#e7f1ff; color:#0b4a8f; border-radius:10px; padding:1px 8px; margin:1px 2px; font-size:10.5px; }
 a.bio-toggle { color:#0a66c2; font-weight:700; text-decoration:none; white-space:nowrap; }
@@ -112,10 +127,163 @@ td.bio { min-width:0; max-width:none; font-size:11.5px; color:#444; }
 </head>
 <body>
 <div id="error-banner" style="display:none; background:#C44E52; color:#fff; padding:14px 20px; font-size:13px; font-family:monospace; white-space:pre-wrap; max-width:1400px; margin:12px auto;"></div>
-<div class="dashboard-container">
-    <header class="dashboard-header">
+<div id="help-page" style="display:none">
+<div class="help-wrap">
+    <div class="help-top"><button type="button" class="help-back" id="help-back">← Voltar ao dashboard</button><h1>Ajuda — como usar o dashboard do corpo docente do Insper</h1></div>
+    <nav class="help-toc">
+        <b>Neste guia</b>
+        <a href="#h-visao">1. Visão geral</a><a href="#h-filtros">2. Filtros do topo</a><a href="#h-kpis">3. Indicadores (KPIs)</a><a href="#h-graficos">4. Gráficos clicáveis</a>
+        <a href="#h-nuvem">5. Nuvem de clusters</a><a href="#h-tabela">6. A tabela de docentes</a><a href="#h-clusters">7. Clusters de conhecimento</a><a href="#h-anos">8. Anos de formação</a>
+        <a href="#h-exportar">9. Exportar</a><a href="#h-receitas">10. Receitas prontas</a><a href="#h-limites">11. Limitações dos dados</a><a href="#h-faq">12. Perguntas frequentes</a><a href="#h-gloss">13. Glossário</a>
+    </nav>
+
+    <section id="h-visao"><h2>1. Visão geral</h2>
+        <p>Este painel reúne os professores do Insper em um só lugar para você <b>comparar, filtrar e pesquisar</b>. Os dados vêm do site oficial de docentes do Insper (coleta de 06/08/2026, atualizada em 09/12/2026 com a entrada e a saída de alguns nomes). O arquivo funciona <b>offline</b>: não precisa de internet nem de instalação.</p>
+        <p><b>Ideia central — uma pilha de peneiras:</b> cada filtro é uma peneira. Todos os filtros ativos agem ao mesmo tempo, e só passa quem atende a todos. Gráficos, indicadores, nuvem e tabela sempre mostram o que restou depois de passar por todas as peneiras.</p>
+        <p>A página tem, de cima para baixo: (1) o cabeçalho com os filtros, (2) os indicadores, (3) os gráficos, (4) a nuvem de clusters e (5) a lista de docentes, com exportação.</p>
+    </section>
+
+    <section id="h-filtros"><h2>2. Filtros do topo</h2>
+        <table class="help-t"><thead><tr><th>Filtro</th><th>O que faz</th><th>Como usar</th></tr></thead><tbody>
+        <tr><td><b>Busca geral</b></td><td>Procura em todas as colunas, inclusive no <b>texto completo da biografia</b>.</td><td>Digite uma ou mais palavras separadas por espaço. Todas precisam aparecer (E lógico). Ignora maiúsculas e acentos: "economia" acha "Economia". Não usa coringa; é busca por trecho (digitar "estat" acha "estatística").</td></tr>
+        <tr><td><b>Vínculo</b></td><td>Regime de trabalho: Dedicação exclusiva (DE) ou Tempo parcial (TP).</td><td>Escolha na lista.</td></tr>
+        <tr><td><b>Departamento</b></td><td>Departamento acadêmico informado pelo Insper.</td><td>Escolha na lista. Atenção: o site só informa para parte dos professores; os demais ficam como "Sem departamento no site".</td></tr>
+        <tr><td><b>Nível de formação</b></td><td>Maior titulação (Doutorado, Mestrado etc.).</td><td>Escolha na lista.</td></tr>
+        <tr><td><b>Área de conhecimento (oficial)</b></td><td>Etiqueta oficial do Insper (ex.: Economia, Direito, Engenharia).</td><td>Escolha na lista. Só existe para parte dos docentes.</td></tr>
+        <tr><td><b>Área de formação</b></td><td>Área do diploma, estimada pelo texto da formação.</td><td>Escolha na lista. Cobre todos os docentes.</td></tr>
+        <tr><td><b>Instituição</b></td><td>Instituição onde fez a principal titulação (USP, FGV, PUC...).</td><td>Escolha na lista.</td></tr>
+        <tr><td><b>Ano de graduação / mestrado / doutorado</b></td><td>Filtra pelo ano de conclusão.</td><td>Escolha <b>"igual a"</b> e digite um ano, ou <b>"entre"</b> e digite o início e o fim (você pode preencher só um dos lados: "de 2010" ou "até 2005"). Veja a seção 8 sobre a cobertura dos dados.</td></tr>
+        <tr><td><b>Limpar filtros</b></td><td>Desliga todos os filtros de uma vez.</td><td>Apaga busca, listas, anos, clusters e filtros das colunas.</td></tr>
+        </tbody></table>
+        <p class="help-tip"><b>Dica:</b> a busca geral e os filtros de lista se combinam. Ex.: busca "blockchain" + vínculo "Dedicação exclusiva" mostra só quem é DE e cita blockchain na biografia.</p>
+    </section>
+
+    <section id="h-kpis"><h2>3. Indicadores (KPIs)</h2>
+        <p>Os cartões coloridos no alto resumem o grupo filtrado: <b>Total de docentes</b>, <b>Dedicação exclusiva</b>, <b>Tempo parcial</b>, <b>Com doutorado</b> e <b>Com área de conhecimento oficial</b>. Os percentuais embaixo são sempre calculados sobre o que está filtrado no momento. Eles funcionam como o painel de um carro: mudam em tempo real conforme você acelera (filtra).</p>
+    </section>
+
+    <section id="h-graficos"><h2>4. Gráficos clicáveis</h2>
+        <p>Há sete gráficos: regime de trabalho, departamento, nível de formação, área de conhecimento, clusters, área de formação e principais instituições. <b>Todos são interativos:</b></p>
+        <ul>
+            <li><b>Clique em uma barra ou em um item da legenda</b> (nas rosquinhas) para filtrar a tabela e os demais gráficos para aquele grupo.</li>
+            <li>O item clicado fica <b>destacado em azul</b>. <b>Clique de novo</b> para remover o filtro.</li>
+            <li>O clique usa os mesmos filtros do topo: o valor escolhido aparece na lista correspondente (ex.: clicar em "USP" seleciona "USP" em Instituição). No gráfico de clusters, o clique marca o cluster no menu de clusters.</li>
+            <li>Os gráficos se recalculam após cada filtro; por isso, ao filtrar por "Direito", os demais gráficos passam a mostrar só o universo do Direito.</li>
+        </ul>
+        <p>Barras longas têm o nome cortado com "…"; passe o mouse para ler o nome completo.</p>
+    </section>
+
+    <section id="h-nuvem"><h2>5. Nuvem de clusters</h2>
+        <p>É a mesma informação do gráfico de clusters, em formato de <b>nuvem de palavras</b>: quanto maior o nome, mais professores naquele tema (o número pequeno ao lado é a quantidade). Segue os filtros ativos. <b>Clique em uma palavra</b> para filtrar por esse cluster; clique de novo para remover. Analogia: é o mapa de uma biblioteca em que as estantes mais cheias aparecem maiores.</p>
+    </section>
+
+    <section id="h-tabela"><h2>6. A tabela de docentes</h2>
+        <h3>Colunas</h3>
+        <p>Nome, Vínculo (DE/TP), Departamento, Posição, Formação, Área de conhecimento, Clusters de conhecimento, Desde (quando entrou no Insper, se a biografia disser), Anos (G, M e D), LinkedIn (link clicável, se houver) e Descrição (biografia).</p>
+        <p>O ícone <span class="help-i">i</span> ao lado do nome de cada coluna abre uma caixinha explicando o que ela significa. Clique fora para fechar.</p>
+        <h3>Ordenar</h3>
+        <p>Clique no <b>título</b> de uma coluna para ordenar de A a Z; clique de novo para inverter.</p>
+        <h3>Filtro por coluna</h3>
+        <p>Cada coluna tem um campo de filtro logo abaixo do título. Digite uma ou mais palavras (todas precisam aparecer) para filtrar só naquela coluna. Ele se soma aos filtros do topo. Na coluna Descrição o filtro varre a <b>biografia inteira</b>, não só o trecho visível.</p>
+        <h3>Biografia: "ver mais"</h3>
+        <p>Biografias longas aparecem resumidas. Clique em <b>ver mais</b> para ler o texto completo e em <b>ver menos</b> para recolher.</p>
+        <h3>Paginação</h3>
+        <p>No fim da tabela, o menu <b>Linhas por página</b> aceita 10, 25, 50, 100 ou <b>Todos</b>. Use os botões "Anterior" e "Próxima" para navegar.</p>
+        <h3>Menu de clusters da tabela</h3>
+        <p>Na linha de filtros, sob "Clusters de conhecimento", há um menu com caixas de seleção. Veja a seção 7.</p>
+    </section>
+
+    <section id="h-clusters"><h2>7. Clusters de conhecimento</h2>
+        <p><b>O que são:</b> temas de atuação de cada professor (ex.: "Finanças corporativas e valuation", "Ciência de dados, IA e aprendizado de máquina", "Direito tributário e financeiro"). São <b>33 clusters</b>, com até 4 por docente.</p>
+        <p><b>Como foram criados:</b> um programa leu a biografia completa, a formação e a área oficial, e procurou palavras-chave de cada tema, escolhendo os clusters com mais ocorrências. Analogia: é como um bibliotecário que coloca etiquetas nos livros lendo as capas e os resumos, sem conhecer o autor. Funciona bem na maioria dos casos, mas <b>é uma classificação aproximada e não oficial</b>; alguns professores podem receber um tema que não representa bem seu trabalho, e uns poucos ficam sem cluster por terem biografia curta.</p>
+        <h3>Como filtrar por clusters</h3>
+        <ol>
+            <li>Clique no botão <b>"Clusters: todos ▾"</b> na linha de filtros da tabela. O menu abre sobre a página.</li>
+            <li>Marque <b>um ou vários</b> clusters nas caixinhas.</li>
+            <li><b>Modo:</b> o link "modo: qualquer" mostra professores que tenham <b>pelo menos um</b> dos clusters marcados (OU). Clique nele para virar "modo: todos" e exigir <b>todos</b> os marcados (E).</li>
+            <li><b>Buscar na lista:</b> o campo de cima do menu filtra a lista de clusters. Aceita <b>*</b> como coringa, que vale por um ou mais caracteres. Exemplos: <code>dir*</code> (todos que começam com "Direito"), <code>*dados*</code>, <code>econ*clima</code>.</li>
+            <li><b>marcar os listados:</b> marca de uma vez todos os clusters que a busca mostrou. Ex.: digite <code>direito*</code> e clique nesse link para ver todos os docentes de qualquer cluster de Direito.</li>
+            <li><b>limpar:</b> desmarca tudo e apaga a busca do menu.</li>
+        </ol>
+        <p class="help-tip">O texto digitado no menu só filtra a <i>lista de clusters</i>. Quem filtra os professores são as caixinhas marcadas.</p>
+    </section>
+
+    <section id="h-anos"><h2>8. Anos de graduação, mestrado e doutorado</h2>
+        <p>O Insper não publica esses anos em campos próprios. Eles foram <b>extraídos automaticamente do texto das biografias</b>, quando aparecem junto de termos como "graduação", "mestrado" ou "doutorado" (ex.: "doutorado em Estatística pela USP (2006)").</p>
+        <ul>
+            <li>A cobertura é <b>parcial</b>: só uma parte dos docentes tem cada ano (cerca de 19% dos docentes têm o ano de graduação, 18% o de mestrado e 14% o de doutorado). Onde não foi possível identificar aparece "–".</li>
+            <li><b>Quando você usa o filtro de ano, quem não tem esse ano sai da lista</b>. Um resultado vazio ou pequeno não significa que não há professores formados naquele ano, e sim que a biografia não cita.</li>
+            <li>A extração é conservadora para evitar erros, como confundir o ano de ingresso no Insper com o de titulação. Mesmo assim, pode haver imprecisões; em caso de dúvida, confira a biografia ("ver mais").</li>
+        </ul>
+    </section>
+
+    <section id="h-exportar"><h2>9. Exportar</h2>
+        <p>Acima da tabela, o botão <b>⭳ Exportar</b> baixa a lista em três formatos. O que é exportado é <b>exatamente o que está filtrado</b>, na ordem atual, incluindo todas as páginas (não só a visível).</p>
+        <table class="help-t"><thead><tr><th>Formato</th><th>Conteúdo</th><th>Para que serve</th></tr></thead><tbody>
+        <tr><td><b>Excel (.xlsx)</b></td><td>14 colunas: nome, vínculo, departamento, posição, formação, área, clusters, desde, anos de graduação/mestrado/doutorado, e-mail, LinkedIn e biografia completa. Cabeçalho fixo e filtros automáticos ligados.</td><td>Análises, ordenações e cruzamentos próprios.</td></tr>
+        <tr><td><b>Word (.doc)</b></td><td>Tabela em página horizontal, com uma linha dizendo os filtros usados e a data.</td><td>Relatórios e documentos editáveis.</td></tr>
+        <tr><td><b>PDF (.pdf)</b></td><td>Páginas A3 horizontais com cabeçalho repetido; inclui biografia completa (o LinkedIn fica de fora por causa do tamanho dos links).</td><td>Compartilhar e imprimir.</td></tr>
+        </tbody></table>
+        <p>O arquivo vai para a pasta de downloads do navegador, com o nome <code>Docentes_Insper_AAAA-MM-DD</code>.</p>
+    </section>
+
+    <section id="h-receitas"><h2>10. Receitas prontas</h2>
+        <ol class="help-r">
+            <li><b>Quem trabalha com inteligência artificial e é dedicação exclusiva?</b> Busca geral: <code>inteligencia artificial</code> · Vínculo: Dedicação exclusiva.</li>
+            <li><b>Todos os professores de Direito (qualquer especialidade):</b> menu de clusters → busca <code>direito*</code> → "marcar os listados".</li>
+            <li><b>Doutores formados na USP em Economia:</b> Instituição: USP · Área de formação: Economia · Nível: Doutorado.</li>
+            <li><b>Doutorados concluídos entre 2015 e 2020:</b> Ano de doutorado: "entre" 2015 e 2020.</li>
+            <li><b>Quem combina finanças e ciência de dados?</b> Clusters: marque "Mercado financeiro, derivativos e risco" e "Ciência de dados, IA e aprendizado de máquina" · mude para "modo: todos".</li>
+            <li><b>Quem estudou em Berkeley?</b> Busca geral: <code>berkeley</code> (acha também quem cita a instituição apenas na biografia).</li>
+            <li><b>Lista para enviar a um colega:</b> aplique os filtros → Exportar → Excel ou PDF.</li>
+            <li><b>Explorar por tema:</b> na nuvem, clique em um tema e depois veja nos gráficos quais instituições e áreas predominam nele.</li>
+        </ol>
+    </section>
+
+    <section id="h-limites"><h2>11. Limitações dos dados</h2>
+        <ul>
+            <li><b>Fonte:</b> páginas públicas de docentes do Insper. O que não está no site não está aqui. Biografias muito curtas geram classificações pobres.</li>
+            <li><b>Departamento e área de conhecimento oficial</b> são informados só para parte dos docentes (principalmente dedicação exclusiva).</li>
+            <li><b>Clusters e anos</b> são extraídos por regras automáticas; tratam-se de aproximações.</li>
+            <li><b>"Desde"</b> só aparece quando a biografia diz quando o docente entrou no Insper.</li>
+            <li><b>Atualização:</b> os dados são uma fotografia (06/08/2026, com ajustes em 09/12/2026). Mudanças posteriores no site não aparecem sozinhas.</li>
+            <li><b>LinkedIn:</b> o link é o cadastrado no site do Insper; o perfil não foi lido, então não há dados do LinkedIn neste painel.</li>
+        </ul>
+    </section>
+
+    <section id="h-faq"><h2>12. Perguntas frequentes</h2>
+        <dl>
+            <dt>Digitei na busca e nada aparece.</dt><dd>Alguma outra peneira pode estar ativa (lista, ano, cluster, filtro de coluna). Clique em "Limpar filtros" e tente de novo. Lembre que todas as palavras digitadas precisam aparecer.</dd>
+            <dt>Os números dos gráficos mudaram sozinhos.</dt><dd>É esperado: os gráficos sempre refletem o filtro atual.</dd>
+            <dt>Cliquei em uma barra e a tabela ficou quase vazia.</dt><dd>Provavelmente já havia outros filtros ativos. Clique de novo na barra para remover aquele filtro ou use "Limpar filtros".</dd>
+            <dt>Por que tanta gente aparece sem departamento?</dt><dd>O Insper só preenche esse campo para parte dos docentes. Não é erro do painel.</dd>
+            <dt>O filtro de ano de doutorado devolve poucos nomes.</dt><dd>Poucas biografias citam o ano. Veja a seção 8.</dd>
+            <dt>Posso usar sem internet?</dt><dd>Sim. Todo o conteúdo e as exportações funcionam offline.</dd>
+            <dt>Como volto para o painel?</dt><dd>Clique em "← Voltar ao dashboard" no topo desta página (ou no botão voltar do navegador).</dd>
+        </dl>
+    </section>
+
+    <section id="h-gloss"><h2>13. Glossário</h2>
+        <dl>
+            <dt>DE</dt><dd>Dedicação exclusiva: professor em tempo integral no Insper.</dd>
+            <dt>TP</dt><dd>Tempo parcial: professor que também atua fora (mercado ou outras instituições).</dd>
+            <dt>Cluster</dt><dd>Grupo temático de atuação, detectado automaticamente.</dd>
+            <dt>Coringa (*)</dt><dd>Símbolo que substitui um ou mais caracteres na busca de clusters.</dd>
+            <dt>KPI</dt><dd>Indicador-chave: número-resumo no alto da página.</dd>
+            <dt>G / M / D</dt><dd>Anos de conclusão de Graduação, Mestrado e Doutorado.</dd>
+            <dt>Área de conhecimento (oficial)</dt><dd>Etiqueta atribuída pelo próprio Insper no cadastro do docente.</dd>
+            <dt>Área de formação</dt><dd>Área do diploma, estimada pelo painel a partir do texto da formação.</dd>
+        </dl>
+    </section>
+    <div class="help-foot"><button type="button" class="help-back" id="help-back2">← Voltar ao dashboard</button></div>
+</div>
+</div>
+
+<div class="dashboard-container" id="main-dash">
+    <header class="dashboard-header" style="position:relative">
+        <button type="button" id="help-open" class="help-open">? Ajuda</button>
         <h1>Corpo docente do Insper — visão geral</h1>
-        <p>328 professores · dados extraídos do site oficial do Insper (docentes) em 06/08/2026 (atualizado em 09/12/2026)</p>
+        <p>338 professores · dados extraídos do site oficial do Insper (docentes) em 06/08/2026 (atualizado em 09/12/2026)</p>
         <div class="filters">
             <div class="filter-group">
                 <label for="f-search">Busca geral (todas as colunas)</label>
@@ -558,6 +726,13 @@ class Dashboard {
             const el = e.target.closest && e.target.closest('.clk'); if (!el) return;
             this.toggleField(el.dataset.f, el.dataset.v);
         }));
+        const showHelp = on => { document.getElementById('help-page').style.display = on ? 'block' : 'none'; document.getElementById('main-dash').style.display = on ? 'none' : ''; window.scrollTo(0, 0); };
+        const route = () => showHelp(location.hash === '#ajuda');
+        document.getElementById('help-open').addEventListener('click', () => { location.hash = '#ajuda'; route(); });
+        const back = () => { history.replaceState(null, '', location.pathname + location.search); route(); };
+        document.getElementById('help-back').addEventListener('click', back); document.getElementById('help-back2').addEventListener('click', back);
+        document.querySelectorAll('.help-toc a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); const t = document.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: 'smooth' }); }));
+        window.addEventListener('hashchange', route); route();
         const eb = document.getElementById('exp-btn'), em = document.getElementById('exp-menu');
         eb.addEventListener('click', e => { e.stopPropagation(); em.style.display = em.style.display === 'none' ? 'block' : 'none'; });
         document.addEventListener('click', () => { em.style.display = 'none'; });
