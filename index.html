@@ -84,6 +84,8 @@ span.info-ic { display:inline-block; width:15px; height:15px; line-height:15px; 
 .cw small { font-size:.45em; font-weight:400; opacity:.7; margin-left:3px; }
 .yr-row { display:flex; gap:4px; } .yr-row select, .yr-row input { padding:5px 6px; font-size:12px; border:1px solid #ced4da; border-radius:4px; } .yr-a, .yr-b { width:72px; }
 .clk { cursor:pointer; border-radius:4px; } .clk:hover { background:#eef4fb; } .clk.sel { background:#d6e8fb; outline:1px solid #0a66c2; }
+.exp-wrap { position:relative; } .exp-btn { padding:6px 14px; border:1px solid #0a66c2; background:#0a66c2; color:#fff; border-radius:6px; font-size:12px; font-weight:700; cursor:pointer; }
+.exp-menu { position:absolute; right:0; top:100%; margin-top:4px; background:#fff; border:1px solid #adb5bd; border-radius:6px; box-shadow:0 4px 14px rgba(0,0,0,.2); z-index:60; min-width:190px; } .exp-menu a { display:block; padding:8px 12px; color:#222; text-decoration:none; font-size:12.5px; } .exp-menu a:hover { background:#eef4fb; }
 td.cl { min-width:200px; }
 .cltag { display:inline-block; background:#e7f1ff; color:#0b4a8f; border-radius:10px; padding:1px 8px; margin:1px 2px; font-size:10.5px; }
 a.bio-toggle { color:#0a66c2; font-weight:700; text-decoration:none; white-space:nowrap; }
@@ -225,7 +227,13 @@ td.bio { min-width:0; max-width:none; font-size:11.5px; color:#444; }
 
     <section class="table-section">
         <h3>Lista de docentes</h3>
-        <div class="table-meta" id="table-meta"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div class="table-meta" id="table-meta"></div>
+            <div class="exp-wrap"><button type="button" id="exp-btn" class="exp-btn">⭳ Exportar ▾</button>
+                <div id="exp-menu" class="exp-menu" style="display:none">
+                    <a href="#" data-fmt="xlsx">Excel (.xlsx)</a><a href="#" data-fmt="doc">Word (.doc)</a><a href="#" data-fmt="pdf">PDF (.pdf)</a>
+                </div></div>
+        </div>
         <table class="data-table" id="data-table">
             <colgroup><col style="width:9%"><col style="width:6%"><col style="width:8%"><col style="width:7%"><col style="width:11%"><col style="width:7%"><col style="width:13%"><col style="width:5%"><col style="width:6%"><col style="width:6%"><col style="width:22%"></colgroup>
             <thead><tr>
@@ -322,6 +330,150 @@ function matchesSearch(row, query) {
 }
 
 function esc(t){ return String(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// ===== Exportação (Excel / Word / PDF), 100% offline =====
+const EXP_COLS = [
+    ['Nome', r => r.nome], ['Vínculo', r => r.vinculo], ['Departamento', r => r.departamento], ['Posição', r => r.posicao || ''],
+    ['Formação', r => r.formacao || ''], ['Área de conhecimento', r => r.area_conhecimento], ['Clusters de conhecimento', r => (r.clusters || []).join('; ')],
+    ['Desde', r => r.tempo_insper || ''], ['Ano graduação', r => r.ano_grad || ''], ['Ano mestrado', r => r.ano_mest || ''], ['Ano doutorado', r => r.ano_dout || ''],
+    ['E-mail', r => r.email || ''], ['LinkedIn', r => r.linkedin || ''], ['Biografia', r => r.bio || '']
+];
+function xmlEsc(t) { return String(t == null ? '' : t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function downloadBlob(blob, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+const CRC_T = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipStore(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let offset = 0;
+    const u16 = n => [n & 255, (n >>> 8) & 255], u32 = n => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
+    files.forEach(([name, content]) => {
+        const nb = enc.encode(name), data = enc.encode(content), crc = crc32(data);
+        const lh = new Uint8Array([0x50,0x4B,3,4, ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nb.length), ...u16(0)]);
+        parts.push(lh, nb, data);
+        central.push([nb, crc, data.length, offset]);
+        offset += lh.length + nb.length + data.length;
+    });
+    let csize = 0;
+    central.forEach(([nb, crc, len, off]) => {
+        const ch = new Uint8Array([0x50,0x4B,1,2, ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(len), ...u32(len), ...u16(nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(off)]);
+        parts.push(ch, nb); csize += ch.length + nb.length;
+    });
+    parts.push(new Uint8Array([0x50,0x4B,5,6, 0,0,0,0, ...u16(central.length), ...u16(central.length), ...u32(csize), ...u32(offset), 0,0]));
+    return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function colLetter(i) { let s = ''; i++; while (i > 0) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+function exportXLSX(rows) {
+    const numCols = new Set([8, 9, 10]);
+    const cell = (v, ci, ri, hdr) => {
+        const ref = colLetter(ci) + ri;
+        if (!hdr && numCols.has(ci) && v !== '' && !isNaN(v)) return `<c r="${ref}"><v>${v}</v></c>`;
+        if (v === '' || v == null) return '';
+        return `<c r="${ref}"${hdr ? ' s="1"' : ''} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v)}</t></is></c>`;
+    };
+    let sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'
+        + [30,18,24,24,44,26,48,16,10,10,10,28,40,100].map((w,i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('') + '</cols><sheetData>';
+    sheet += '<row r="1">' + EXP_COLS.map((c, i) => cell(c[0], i, 1, true)).join('') + '</row>';
+    rows.forEach((r, ri) => { sheet += `<row r="${ri + 2}">` + EXP_COLS.map((c, i) => cell(c[1](r), i, ri + 2, false)).join('') + '</row>'; });
+    sheet += `</sheetData><autoFilter ref="A1:${colLetter(EXP_COLS.length - 1)}${rows.length + 1}"/></worksheet>`;
+    const files = [
+        ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+        ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+        ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Docentes Insper" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+        ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+        ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+        ['xl/worksheets/sheet1.xml', sheet]
+    ];
+    downloadBlob(zipStore(files), exportName('xlsx'));
+}
+function exportName(ext) { return 'Docentes_Insper_' + new Date().toISOString().slice(0, 10) + '.' + ext; }
+function exportTableHTML(rows, forPrint) {
+    const cols = EXP_COLS.filter(c => !(forPrint && ['E-mail','LinkedIn'].includes(c[0]) && false));
+    const head = '<tr>' + cols.map(c => `<th>${xmlEsc(c[0])}</th>`).join('') + '</tr>';
+    const body = rows.map(r => '<tr>' + cols.map(c => `<td>${xmlEsc(c[1](r))}</td>`).join('') + '</tr>').join('');
+    return `<table border="1" cellspacing="0" cellpadding="4"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+}
+function exportDOC(rows, filtersText) {
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>Docentes Insper</title><style>@page WordSection1 { size: 42cm 29.7cm; mso-page-orientation: landscape; margin: 1cm; } div.WordSection1 { page: WordSection1; } body { font-family: Calibri, Arial, sans-serif; font-size: 8pt; } table { border-collapse: collapse; } th { background: #1F4E78; color: #fff; text-align: left; } td, th { font-size: 8pt; vertical-align: top; border: 1px solid #999; }</style></head><body><div class="WordSection1"><h2>Docentes do Insper</h2><p>${xmlEsc(filtersText)}</p>${exportTableHTML(rows)}</div></body></html>`;
+    downloadBlob(new Blob(['﻿', html], { type: 'application/msword' }), exportName('doc'));
+}
+// ===== PDF gerado direto no navegador (sem bibliotecas, sem janela de impressão) =====
+const HW = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const PDF_MAP = { 8211:0x96, 8212:0x97, 8216:0x91, 8217:0x92, 8220:0x93, 8221:0x94, 8226:0x95, 8230:0x85, 160:32 };
+function pdfChar(ch) { const c = ch.charCodeAt(0); if (PDF_MAP[c]) return String.fromCharCode(PDF_MAP[c]); if (c >= 32 && c < 127) return ch; if (c >= 160 && c < 256) return ch; return c === 9 || c === 10 ? ' ' : '?'; }
+function pdfClean(t) { return Array.from(String(t == null ? '' : t)).map(pdfChar).join(''); }
+function pdfCharW(ch, bold) { const c = ch.charCodeAt(0); let w; if (c >= 32 && c < 127) w = HW[c - 32]; else w = 556; return bold ? w * 1.06 : w; }
+function pdfTextW(t, size, bold) { let w = 0; for (const ch of t) w += pdfCharW(ch, bold); return w * size / 1000; }
+function pdfWrap(text, width, size, bold) {
+    const lines = []; const words = pdfClean(text).split(' ');
+    let cur = '';
+    const pushLong = (w) => { let piece = ''; for (const ch of w) { if (pdfTextW(piece + ch, size, bold) > width) { lines.push(piece); piece = ch; } else piece += ch; } return piece; };
+    for (const w of words) {
+        if (!w) continue;
+        const test = cur ? cur + ' ' + w : w;
+        if (pdfTextW(test, size, bold) <= width) cur = test;
+        else { if (cur) lines.push(cur); cur = pdfTextW(w, size, bold) > width ? pushLong(w) : w; }
+    }
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
+}
+function pdfEsc(t) { return t.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'); }
+function exportPDF(rows, filtersText) {
+    const PW = 1190.55, PH = 841.89, M = 24, FS = 6.6, LD = 8.2, PAD = 3;
+    const cols = [
+        ['Nome', 88, r => r.nome], ['Vínculo', 44, r => r.vinculo === 'Dedicação exclusiva' ? 'Ded. exclusiva' : r.vinculo], ['Departamento', 62, r => r.departamento], ['Posição', 62, r => r.posicao || '–'],
+        ['Formação', 112, r => r.formacao || '–'], ['Área de conhecimento', 66, r => r.area_conhecimento], ['Clusters de conhecimento', 112, r => (r.clusters || []).join('; ') || '–'],
+        ['Anos G/M/D', 44, r => 'G:' + (r.ano_grad || '–') + ' M:' + (r.ano_mest || '–') + ' D:' + (r.ano_dout || '–')], ['E-mail', 100, r => r.email || '–'], ['Biografia', 0, r => (r.bio || '–').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')]
+    ];
+    const fixed = cols.reduce((a, c) => a + c[1], 0); cols[cols.length - 1][1] = PW - 2 * M - fixed;
+    const xs = []; let x = M; cols.forEach(c => { xs.push(x); x += c[1]; });
+    const pages = []; let ops = [], y;
+    const newPage = (first) => {
+        if (ops.length) pages.push(ops); ops = []; y = PH - M;
+        if (first) {
+            ops.push(`BT /F2 15 Tf ${M} ${y - 12} Td (${pdfEsc('Docentes do Insper')}) Tj ET`); y -= 20;
+            pdfWrap(filtersText, PW - 2 * M, 8, false).forEach(l => { ops.push(`BT /F1 8 Tf 0.35 g ${M} ${y - 8} Td (${pdfEsc(l)}) Tj ET 0 g`); y -= 10; });
+            y -= 6;
+        }
+        // cabeçalho
+        const hh = 2 * LD + 2 * PAD;
+        ops.push(`0.12 0.31 0.47 rg ${M} ${y - hh} ${PW - 2 * M} ${hh} re f 1 g`);
+        cols.forEach((c, i) => { pdfWrap(c[0], c[1] - 2 * PAD, FS, true).slice(0, 2).forEach((l, k) => ops.push(`BT /F2 ${FS} Tf ${xs[i] + PAD} ${y - PAD - LD * (k + 1) + 2} Td (${pdfEsc(l)}) Tj ET`)); });
+        ops.push('0 g'); y -= hh;
+    };
+    newPage(true);
+    rows.forEach((r, ri) => {
+        const cells = cols.map(c => pdfWrap(c[2](r), c[1] - 2 * PAD, FS, false));
+        const n = Math.max(...cells.map(c => c.length)); const h = n * LD + 2 * PAD;
+        if (y - h < M + 14) newPage(false);
+        if (ri % 2) ops.push(`0.95 0.96 0.98 rg ${M} ${y - h} ${PW - 2 * M} ${h} re f 0 g`);
+        cells.forEach((lines, i) => lines.forEach((l, k) => ops.push(`BT /F${i === 0 ? 2 : 1} ${FS} Tf ${xs[i] + PAD} ${y - PAD - LD * (k + 1) + 2} Td (${pdfEsc(l)}) Tj ET`)));
+        ops.push(`0.8 G 0.4 w ${M} ${y - h} m ${PW - M} ${y - h} l S 0 G`);
+        y -= h;
+    });
+    pages.push(ops);
+    // monta o PDF
+    const objs = []; const add = s => { objs.push(s); return objs.length; };
+    const catalog = add('<< /Type /Catalog /Pages 2 0 R >>'); add('PAGES_PLACEHOLDER');
+    const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const kids = [];
+    pages.forEach((p, i) => {
+        const num = `BT /F1 7 Tf 0.4 g ${PW - M - 60} ${M - 12} Td (Pagina ${i + 1} de ${pages.length}) Tj ET 0 g`;
+        const body = p.join('\n') + '\n' + num;
+        const cid = add(`<< /Length ${body.length} >>\nstream\n${body}\nendstream`);
+        kids.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${cid} 0 R >>`));
+    });
+    objs[1] = `<< /Type /Pages /Kids [${kids.map(k => k + ' 0 R').join(' ')}] /Count ${kids.length} >>`;
+    let pdf = '%PDF-1.4\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xr = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xr}\n%%EOF`;
+    const bytes = new Uint8Array(pdf.length); for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 255;
+    downloadBlob(new Blob([bytes], { type: 'application/pdf' }), exportName('pdf'));
+}
+
 const BIO_LIMIT = 220;
 const FIELD_SELECT = { vinculo:'f-vinculo', departamento:'f-depto', nivel:'f-nivel', area_conhecimento:'f-areaconh', area_formacao:'f-areaform', instituicao:'f-inst' };
 function bioCell(b) {
@@ -406,6 +558,15 @@ class Dashboard {
             const el = e.target.closest && e.target.closest('.clk'); if (!el) return;
             this.toggleField(el.dataset.f, el.dataset.v);
         }));
+        const eb = document.getElementById('exp-btn'), em = document.getElementById('exp-menu');
+        eb.addEventListener('click', e => { e.stopPropagation(); em.style.display = em.style.display === 'none' ? 'block' : 'none'; });
+        document.addEventListener('click', () => { em.style.display = 'none'; });
+        em.addEventListener('click', e => {
+            const a = e.target.closest('a[data-fmt]'); if (!a) return; e.preventDefault(); em.style.display = 'none';
+            const rows = this.sortedData(), f = a.dataset.fmt;
+            try { f === 'xlsx' ? exportXLSX(rows) : f === 'doc' ? exportDOC(rows, this.filtersSummary()) : exportPDF(rows, this.filtersSummary()); }
+            catch (err) { console.error(err); alert('Falha ao exportar: ' + err.message); }
+        });
         document.getElementById('table-body').addEventListener('click', e => {
             const a = e.target.closest && e.target.closest('a.bio-toggle');
             if (!a) return;
@@ -631,8 +792,25 @@ class Dashboard {
         }
     }
 
+    sortedData() {
+        return [...this.filteredData].sort((a,b) => {
+            const av = a[this.sortField] || ''; const bv = b[this.sortField] || '';
+            const cmp = String(av).localeCompare(String(bv), 'pt-BR');
+            return this.sortDir === 'asc' ? cmp : -cmp;
+        });
+    }
+
+    filtersSummary() {
+        const bits = [];
+        const q = document.getElementById('f-search').value.trim(); if (q) bits.push('busca "' + q + '"');
+        [['f-vinculo','vínculo'],['f-depto','departamento'],['f-nivel','nível'],['f-areaconh','área de conhecimento'],['f-areaform','área de formação'],['f-inst','instituição']].forEach(([id,l]) => { const v = document.getElementById(id).value; if (v) bits.push(l + ': ' + v); });
+        if (this.selClusters && this.selClusters.size) bits.push('clusters: ' + [...this.selClusters].join(', '));
+        return this.filteredData.length + ' docentes' + (bits.length ? ' · filtros: ' + bits.join(' · ') : ' · sem filtros') + ' · exportado em ' + new Date().toLocaleDateString('pt-BR');
+    }
+
     renderTable() {
-        const data = [...this.filteredData].sort((a,b) => {
+        const data = this.sortedData();
+        const _unused = [...this.filteredData].sort((a,b) => {
             const av = a[this.sortField] || ''; const bv = b[this.sortField] || '';
             const cmp = String(av).localeCompare(String(bv), 'pt-BR');
             return this.sortDir === 'asc' ? cmp : -cmp;
